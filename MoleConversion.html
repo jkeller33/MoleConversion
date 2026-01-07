@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Unit Conversion Challenge</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin: 20px; }
+        .score { position: absolute; top: 10px; left: 10px; font-size: 24px; font-weight: bold; }
+        .conversion-container { 
+            margin: 50px; 
+            display: inline-flex; 
+            align-items: center; 
+            gap: 5px;
+        }
+        .table-2x2 {
+            display: grid;
+            grid-template-columns: 200px 20px 300px;
+            grid-template-rows: 60px 60px;
+        }
+        .col1-cell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        .multiply-symbol {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+        }
+        .col2-cell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #333;
+            background: #e0e0e0;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 2px;
+        }
+        .col2-cell:hover {
+            background: #d0d0d0;
+        }
+        .answer-box {
+            border: none;
+            background: white;
+            padding: 15px;
+            min-width: 150px;
+            font-size: 24px;
+            font-weight: bold;
+        }
+        .equals-sign {
+            font-size: 24px;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        .dead-turtles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            display: none;
+            overflow: hidden;
+        }
+        .turtle-rain {
+            position: absolute;
+            font-size: 40px;
+            animation: fall 3s linear infinite;
+        }
+        @keyframes fall {
+            0% { transform: translateY(-100px); }
+            100% { transform: translateY(100vh); }
+        }
+        .strikethrough {
+            text-decoration: line-through;
+            color: red;
+        }
+        .unit-strikethrough {
+            text-decoration: line-through;
+            color: red;
+        }
+        button { font-size: 18px; padding: 10px 20px; margin: 10px; }
+        .result { font-size: 36px; font-weight: bold; margin: 20px; }
+        .correct { color: green; }
+        .wrong { color: red; }
+        .turtle { font-size: 60px; margin: 10px; }
+    </style>
+</head>
+<body>
+    <h1>Unit Conversion Challenge</h1>
+    
+    <div id="instructionText" style="font-size: 20px; font-weight: bold; margin: 20px; color: #333; text-align: center; width: 100%;"></div>
+    
+    <div class="score" id="score">Score: 0</div>
+    
+    <div id="modeSelection" style="margin: 20px;">
+        <button onclick="selectMode('moleToMass')">Mole to Mass Conversion</button>
+        <button onclick="selectMode('moleToAtom')">Mole to Atom Conversion</button>
+        <button onclick="selectMode('advanced')">Double Conversion Problems</button>
+    </div>
+    
+    <div class="conversion-container" id="conversionContainer" style="display:none;">
+        <div class="table-2x2">
+            <div class="col1-cell" id="originalUnit1"></div>
+            <div class="multiply-symbol">×</div>
+            <div class="col2-cell" id="topConversion" onclick="flipConversion()" style="margin: 0px;"></div>
+            <div class="col1-cell"></div>
+            <div class="multiply-symbol"></div>
+            <div class="col2-cell" id="bottomConversion" onclick="flipConversion()" style="margin: 0px;"></div>
+        </div>
+        <div class="multiply-symbol" id="secondMultiply" style="display:none;">×</div>
+        <div class="table-2x2" id="secondConversion" style="display:none; margin-left: 0px;">
+            <div class="col1-cell"></div>
+            <div class="multiply-symbol"></div>
+            <div class="col2-cell" id="topConversion2" onclick="flipConversion2()" style="margin: 0px;"></div>
+            <div class="col1-cell"></div>
+            <div class="multiply-symbol"></div>
+            <div class="col2-cell" id="bottomConversion2" onclick="flipConversion2()" style="margin: 0px;"></div>
+        </div>
+        <div class="equals-sign">=</div>
+        <div class="answer-box" id="answerBox"></div>
+    </div>
+    
+    <button id="checkBtn" onclick="checkAnswer()" style="display:none;">Check Answer</button>
+    <button id="playAgainBtn" onclick="playAgain()" style="display:none;">Play Again</button>
+    
+    <div class="turtle" id="turtle" style="display:none;">🐢</div>
+    
+    <div class="result" id="result"></div>
+    
+    <button id="nextBtn" onclick="nextQuestion()" style="display:none;">Next Question</button>
+    <button id="tryAgainBtn" onclick="nextQuestion()" style="display:none;">Try Again</button>
+
+    <div class="dead-turtles" id="deadTurtles"></div>
+
+    <script>
+        const elements = [
+            {name: 'H', molarMass: 1.008},
+            {name: 'C', molarMass: 12.01},
+            {name: 'N', molarMass: 14.01},
+            {name: 'O', molarMass: 16.00},
+            {name: 'Na', molarMass: 22.99},
+            {name: 'Mg', molarMass: 24.31},
+            {name: 'Al', molarMass: 26.98},
+            {name: 'S', molarMass: 32.07},
+            {name: 'Cl', molarMass: 35.45},
+            {name: 'K', molarMass: 39.10},
+            {name: 'Ca', molarMass: 40.08},
+            {name: 'Fe', molarMass: 55.85}
+        ];
+
+        let currentMode = '';
+        let currentElement;
+        let currentMoles;
+        let currentAtoms;
+        let currentMass;
+        let conversionDirection; // 'atomsToMass' or 'massToAtoms'
+        let isFlipped = false;
+        let isFlipped2 = false;
+        let score = 0;
+        let wrongCount = 0;
+        let molPosition;
+        let molPosition2;
+
+        function selectMode(mode) {
+            currentMode = mode;
+            document.getElementById('modeSelection').style.display = 'none';
+            document.getElementById('conversionContainer').style.display = 'inline-flex';
+            document.getElementById('checkBtn').style.display = 'inline-block';
+            
+            if (mode === 'advanced') {
+                document.getElementById('secondMultiply').style.display = 'block';
+                document.getElementById('secondConversion').style.display = 'grid';
+            } else {
+                document.getElementById('secondMultiply').style.display = 'none';
+                document.getElementById('secondConversion').style.display = 'none';
+            }
+            
+            startNewQuestion();
+        }
+
+        function getRandomAtoms() {
+            return (Math.floor(Math.random() * 50) + 10) * 1E23;
+        }
+
+        function getRandomMass() {
+            return (Math.random() * 50 + 10).toFixed(2);
+        }
+
+        function getRandomElement() {
+            return elements[Math.floor(Math.random() * elements.length)];
+        }
+
+        function getRandomMoles() {
+            return Math.floor(Math.random() * 10) + 1;
+        }
+
+        function startNewQuestion() {
+            currentElement = getRandomElement();
+            isFlipped = false;
+            isFlipped2 = false;
+            molPosition = Math.random() < 0.5 ? 'top' : 'bottom';
+            molPosition2 = Math.random() < 0.5 ? 'top' : 'bottom';
+            
+            if (currentMode === 'advanced') {
+                conversionDirection = Math.random() < 0.5 ? 'atomsToMass' : 'massToAtoms';
+                if (conversionDirection === 'atomsToMass') {
+                    currentAtoms = getRandomAtoms();
+                } else {
+                    currentMass = getRandomMass();
+                }
+            } else {
+                currentMoles = getRandomMoles();
+            }
+            
+            updateDisplay();
+            document.getElementById('result').textContent = '';
+            document.getElementById('answerBox').textContent = '';
+            document.getElementById('turtle').style.display = 'none';
+            document.getElementById('nextBtn').style.display = 'none';
+            document.getElementById('tryAgainBtn').style.display = 'none';
+            document.getElementById('playAgainBtn').style.display = 'none';
+            document.getElementById('deadTurtles').style.display = 'none';
+            clearStrikethrough();
+            wrongCount = 0;
+        }
+
+        function updateDisplay() {
+            let instructionText = '';
+            
+            if (currentMode === 'advanced') {
+                if (conversionDirection === 'atomsToMass') {
+                    instructionText = 'Convert atoms to mass';
+                    document.getElementById('originalUnit1').textContent = `${currentAtoms.toExponential(2).replace('e+', 'E+')} atoms ${currentElement.name}`;
+                    
+                    // First conversion: atoms to moles
+                    if (molPosition === 'top') {
+                        if (!isFlipped) {
+                            document.getElementById('topConversion').textContent = '1.0 mol';
+                            document.getElementById('bottomConversion').textContent = '6.022 E23 atoms';
+                        } else {
+                            document.getElementById('topConversion').textContent = '6.022 E23 atoms';
+                            document.getElementById('bottomConversion').textContent = '1.0 mol';
+                        }
+                    } else {
+                        if (!isFlipped) {
+                            document.getElementById('topConversion').textContent = '6.022 E23 atoms';
+                            document.getElementById('bottomConversion').textContent = '1.0 mol';
+                        } else {
+                            document.getElementById('topConversion').textContent = '1.0 mol';
+                            document.getElementById('bottomConversion').textContent = '6.022 E23 atoms';
+                        }
+                    }
+                    
+                    // Second conversion: moles to mass
+                    if (molPosition2 === 'top') {
+                        if (!isFlipped2) {
+                            document.getElementById('topConversion2').textContent = `${currentElement.molarMass} g`;
+                            document.getElementById('bottomConversion2').textContent = '1 mol';
+                        } else {
+                            document.getElementById('topConversion2').textContent = '1 mol';
+                            document.getElementById('bottomConversion2').textContent = `${currentElement.molarMass} g`;
+                        }
+                    } else {
+                        if (!isFlipped2) {
+                            document.getElementById('topConversion2').textContent = '1 mol';
+                            document.getElementById('bottomConversion2').textContent = `${currentElement.molarMass} g`;
+                        } else {
+                            document.getElementById('topConversion2').textContent = `${currentElement.molarMass} g`;
+                            document.getElementById('bottomConversion2').textContent = '1 mol';
+                        }
+                    }
+                } else {
+                    // massToAtoms
+                    instructionText = 'Convert mass to atoms';
+                    document.getElementById('originalUnit1').textContent = `${currentMass} g ${currentElement.name}`;
+                    
+                    // First conversion: mass to moles
+                    if (molPosition === 'top') {
+                        if (!isFlipped) {
+                            document.getElementById('topConversion').textContent = '1 mol';
+                            document.getElementById('bottomConversion').textContent = `${currentElement.molarMass} g`;
+                        } else {
+                            document.getElementById('topConversion').textContent = `${currentElement.molarMass} g`;
+                            document.getElementById('bottomConversion').textContent = '1 mol';
+                        }
+                    } else {
+                        if (!isFlipped) {
+                            document.getElementById('topConversion').textContent = `${currentElement.molarMass} g`;
+                            document.getElementById('bottomConversion').textContent = '1 mol';
+                        } else {
+                            document.getElementById('topConversion').textContent = '1 mol';
+                            document.getElementById('bottomConversion').textContent = `${currentElement.molarMass} g`;
+                        }
+                    }
+                    
+                    // Second conversion: moles to atoms
+                    if (molPosition2 === 'top') {
+                        if (!isFlipped2) {
+                            document.getElementById('topConversion2').textContent = '6.022 E23 atoms';
+                            document.getElementById('bottomConversion2').textContent = '1.0 mol';
+                        } else {
+                            document.getElementById('topConversion2').textContent = '1.0 mol';
+                            document.getElementById('bottomConversion2').textContent = '6.022 E23 atoms';
+                        }
+                    } else {
+                        if (!isFlipped2) {
+                            document.getElementById('topConversion2').textContent = '1.0 mol';
+                            document.getElementById('bottomConversion2').textContent = '6.022 E23 atoms';
+                        } else {
+                            document.getElementById('topConversion2').textContent = '6.022 E23 atoms';
+                            document.getElementById('bottomConversion2').textContent = '1.0 mol';
+                        }
+                    }
+                }
+            } else {
+                document.getElementById('originalUnit1').textContent = `${currentMoles} mol ${currentElement.name}`;
+                
+                if (currentMode === 'moleToAtom') {
+                    instructionText = 'Convert moles to atoms';
+                    if (molPosition === 'top') {
+                        if (!isFlipped) {
+                            document.getElementById('topConversion').textContent = '1.0 mol';
+                            document.getElementById('bottomConversion').textContent = '6.022 E23 atoms';
+                        } else {
+                            document.getElementById('topConversion').textContent = '6.022 E23 atoms';
+                            document.getElementById('bottomConversion').textContent = '1.0 mol';
+                        }
+                    } else {
+                        if (!isFlipped) {
+                            document.getElementById('topConversion').textContent = '6.022 E23 atoms';
+                            document.getElementById('bottomConversion').textContent = '1.0 mol';
+                        } else {
+                            document.getElementById('topConversion').textContent = '1.0 mol';
+                            document.getElementById('bottomConversion').textContent = '6.022 E23 atoms';
+                        }
+                    }
+                } else if (currentMode === 'moleToMass') {
+                    instructionText = 'Convert moles to mass';
+                    if (molPosition === 'top') {
+                        if (!isFlipped) {
+                            document.getElementById('topConversion').textContent = '1 mol';
+                            document.getElementById('bottomConversion').textContent = `${currentElement.molarMass} g`;
+                        } else {
+                            document.getElementById('topConversion').textContent = `${currentElement.molarMass} g`;
+                            document.getElementById('bottomConversion').textContent = '1 mol';
+                        }
+                    } else {
+                        if (!isFlipped) {
+                            document.getElementById('topConversion').textContent = `${currentElement.molarMass} g`;
+                            document.getElementById('bottomConversion').textContent = '1 mol';
+                        } else {
+                            document.getElementById('topConversion').textContent = '1 mol';
+                            document.getElementById('bottomConversion').textContent = `${currentElement.molarMass} g`;
+                        }
+                    }
+                }
+            }
+            
+            document.getElementById('instructionText').textContent = instructionText;
+        }
+
+        function flipConversion() {
+            isFlipped = !isFlipped;
+            updateDisplay();
+        }
+
+        function flipConversion2() {
+            isFlipped2 = !isFlipped2;
+            updateDisplay();
+        }
+
+        function clearStrikethrough() {
+            const originalCell = document.getElementById('originalUnit1');
+            const bottomCell = document.getElementById('bottomConversion');
+            const bottomCell2 = document.getElementById('bottomConversion2');
+            originalCell.innerHTML = originalCell.textContent;
+            bottomCell.innerHTML = bottomCell.textContent;
+            if (bottomCell2) bottomCell2.innerHTML = bottomCell2.textContent;
+        }
+
+        function checkAnswer() {
+            if (currentMode === 'advanced') {
+                const bottomText = document.getElementById('bottomConversion').textContent;
+                const bottomText2 = document.getElementById('bottomConversion2').textContent;
+                
+                let firstUnit, secondUnit;
+                if (conversionDirection === 'atomsToMass') {
+                    firstUnit = bottomText.includes('atoms') ? 'atoms' : 'mol';
+                    secondUnit = bottomText2.includes('mol') ? 'mol' : 'g';
+                } else {
+                    firstUnit = bottomText.includes('g') ? 'g' : 'mol';
+                    secondUnit = bottomText2.includes('mol') ? 'mol' : 'atoms';
+                }
+                
+                if ((conversionDirection === 'atomsToMass' && firstUnit === 'atoms' && secondUnit === 'mol') ||
+                    (conversionDirection === 'massToAtoms' && firstUnit === 'g' && secondUnit === 'mol')) {
+                    
+                    const originalCell = document.getElementById('originalUnit1');
+                    const bottomCell = document.getElementById('bottomConversion');
+                    const bottomCell2 = document.getElementById('bottomConversion2');
+                    
+                    // First unit cancellation
+                    if (conversionDirection === 'atomsToMass') {
+                        originalCell.innerHTML = originalCell.textContent.replace('atoms', '<span class="unit-strikethrough">atoms</span>');
+                        bottomCell.innerHTML = bottomCell.textContent.replace('atoms', '<span class="unit-strikethrough">atoms</span>');
+                    } else {
+                        originalCell.innerHTML = originalCell.textContent.replace('g', '<span class="unit-strikethrough">g</span>');
+                        bottomCell.innerHTML = bottomCell.textContent.replace('g', '<span class="unit-strikethrough">g</span>');
+                    }
+                    
+                    // Second unit cancellation after 1 second
+                    setTimeout(() => {
+                        bottomCell2.innerHTML = bottomCell2.textContent.replace('mol', '<span class="unit-strikethrough">mol</span>');
+                    }, 1000);
+                    
+                    let answer, resultUnit;
+                    if (conversionDirection === 'atomsToMass') {
+                        const avogadro = 6.022e23;
+                        const moles = currentAtoms / avogadro;
+                        answer = (moles * currentElement.molarMass).toFixed(2);
+                        resultUnit = 'g';
+                    } else {
+                        const moles = parseFloat(currentMass) / currentElement.molarMass;
+                        answer = (moles * 6.022e23).toExponential(3);
+                        resultUnit = 'atoms';
+                    }
+                    
+                    document.getElementById('answerBox').textContent = `${answer} ${resultUnit}`;
+                    
+                    let summaryText = '';
+                    if (conversionDirection === 'atomsToMass') {
+                        summaryText = `You have calculated the mass of ${currentElement.name} given the number of atoms.`;
+                    } else {
+                        summaryText = `You have calculated the number of atoms of ${currentElement.name} given the mass.`;
+                    }
+                    
+                    document.getElementById('result').innerHTML = `<div class="correct">YOU ARE CORRECT<br><em>${summaryText}</em></div>`;
+                    
+                    score++;
+                    document.getElementById('score').textContent = `Score: ${score}`;
+                    
+                    if (score >= 5) {
+                        document.getElementById('result').innerHTML = '<div class="correct">🎉 Avogadro would be proud!! 🎉</div>';
+                        document.getElementById('playAgainBtn').style.display = 'inline-block';
+                        document.getElementById('nextBtn').style.display = 'none';
+                    } else {
+                        document.getElementById('nextBtn').style.display = 'inline-block';
+                    }
+                } else {
+                    wrongCount++;
+                    handleWrongAnswer();
+                }
+            } else {
+                const bottomText = document.getElementById('bottomConversion').textContent;
+                const bottomUnit = bottomText.includes('mol') ? 'mol' : (bottomText.includes('atoms') ? 'atoms' : 'g');
+                
+                if (bottomUnit === 'mol') {
+                    const originalCell = document.getElementById('originalUnit1');
+                    const bottomCell = document.getElementById('bottomConversion');
+                    
+                    originalCell.innerHTML = originalCell.textContent.replace('mol', '<span class="unit-strikethrough">mol</span>');
+                    bottomCell.innerHTML = bottomCell.textContent.replace('mol', '<span class="unit-strikethrough">mol</span>');
+                    
+                    const topText = document.getElementById('topConversion').textContent;
+                    let answer, resultUnit;
+                    
+                    if (currentMode === 'moleToAtom') {
+                        const topNumber = parseFloat(topText.replace(' E23', 'E23'));
+                        answer = (parseFloat(currentMoles) * topNumber).toExponential(3);
+                        resultUnit = 'atoms';
+                    } else if (currentMode === 'moleToMass') {
+                        const topNumber = parseFloat(topText);
+                        answer = (parseFloat(currentMoles) * topNumber).toFixed(2);
+                        resultUnit = 'g';
+                    }
+                    
+                    document.getElementById('answerBox').textContent = `${answer} ${resultUnit}`;
+                    
+                    let summaryText = '';
+                    if (currentMode === 'moleToAtom') {
+                        summaryText = `You have calculated the number of atoms of ${currentElement.name} given the moles.`;
+                    } else if (currentMode === 'moleToMass') {
+                        summaryText = `You have calculated the mass of ${currentElement.name} given the moles.`;
+                    }
+                    
+                    document.getElementById('result').innerHTML = `<div class="correct">YOU ARE CORRECT<br><em>${summaryText}</em></div>`;
+                    
+                    score++;
+                    document.getElementById('score').textContent = `Score: ${score}`;
+                    
+                    if (score >= 5) {
+                        document.getElementById('result').innerHTML = '<div class="correct">🎉 Avogadro would be proud!! 🎉</div>';
+                        document.getElementById('playAgainBtn').style.display = 'inline-block';
+                        document.getElementById('nextBtn').style.display = 'none';
+                    } else {
+                        document.getElementById('nextBtn').style.display = 'inline-block';
+                    }
+                } else {
+                    wrongCount++;
+                    handleWrongAnswer();
+                }
+            }
+        }
+
+        function handleWrongAnswer() {
+            if (wrongCount >= 3) {
+                createDeadTurtleRain();
+                document.getElementById('result').innerHTML = '<div class="wrong">💀 TURTLE APOCALYPSE! 💀</div>';
+            } else {
+                const turtleEmojis = ['🐢😟', '🐢😢', '🐢😭💔'];
+                const turtleSizes = ['60px', '80px', '100px'];
+                
+                const turtleIndex = wrongCount - 1;
+                const turtle = document.getElementById('turtle');
+                turtle.style.display = 'block';
+                turtle.textContent = turtleEmojis[turtleIndex];
+                turtle.style.fontSize = turtleSizes[turtleIndex];
+                
+                document.getElementById('result').innerHTML = '<div class="wrong">The units must cancel by having numerator and denominator of the same unit. TRY AGAIN!!!</div>';
+            }
+            
+            document.getElementById('tryAgainBtn').style.display = 'inline-block';
+        }
+
+        function playAgain() {
+            score = 0;
+            document.getElementById('score').textContent = 'Score: 0';
+            document.getElementById('modeSelection').style.display = 'block';
+            document.getElementById('conversionContainer').style.display = 'none';
+            document.getElementById('checkBtn').style.display = 'none';
+            document.getElementById('playAgainBtn').style.display = 'none';
+            document.getElementById('result').textContent = '';
+        }
+
+        function createDeadTurtleRain() {
+            const container = document.getElementById('deadTurtles');
+            container.style.display = 'block';
+            container.innerHTML = '';
+            
+            for (let i = 0; i < 50; i++) {
+                const turtle = document.createElement('div');
+                turtle.className = 'turtle-rain';
+                turtle.textContent = '💀🐢';
+                turtle.style.left = Math.random() * 100 + '%';
+                turtle.style.animationDelay = Math.random() * 3 + 's';
+                container.appendChild(turtle);
+            }
+        }
+
+        function nextQuestion() {
+            startNewQuestion();
+        }
+    </script>
+</body>
+</html>
